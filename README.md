@@ -83,7 +83,7 @@ uvicorn main:app --reload
 | --- | --- |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | At least one is needed |
 | `GITHUB_TOKEN` | Optional, raises GitHub's request limit |
-| `DATABASE_URL` | Already set for the local database |
+| `DATABASE_URL` | Optional, the local database is used by default |
 | `DAILY_LIMIT` | READMEs per visitor and day, 5 by default |
 
 The API documentation is at `http://localhost:8000/docs`.

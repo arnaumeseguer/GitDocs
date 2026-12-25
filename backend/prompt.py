@@ -58,6 +58,7 @@ def build_prompt(
     languages: dict[str, int],
     files: str,
     excerpts: str,
+    readme: str,
     settings: Settings,
 ) -> str:
     options = "\n".join(
@@ -94,6 +95,9 @@ FILES IN THE REPOSITORY:
 CONTENTS OF SOME FILES (they may be cut):
 {excerpts or "not available"}
 
+CURRENT README (it may be cut and out of date):
+{readme or "there is none"}
+
 STYLE:
 - Language: {LANGUAGES[settings.language]}
 - Length: {LENGTHS[settings.length]}
@@ -106,6 +110,9 @@ INSTRUCTIONS:
 - Write a clear description, then the sections listed for this kind of project, skipping any without data
 {options}
 - Use fenced code blocks with a language identifier
+- The files are the truth and the current README is only a hint. Before using anything from it,
+  check it against the list of files and the dependencies. If it names a file, folder, service or
+  technology that is not there, it is out of date: leave it out. Do not copy its diagrams
 - First work out what the program does from its code, and describe that
 - Mention only files, commands, features and versions that appear in the data above
 - If you are not sure how something is installed or run, leave it out

@@ -165,8 +165,6 @@ def _midnight(now: datetime) -> datetime:
 
 
 def _connect() -> psycopg.Connection:
-    if not DATABASE_URL:
-        raise psycopg.OperationalError("DATABASE_URL is not set")
     # Neon's pooled connections don't keep prepared statements.
     connection = psycopg.connect(DATABASE_URL, connect_timeout=5, prepare_threshold=None)
     _create_table(connection)

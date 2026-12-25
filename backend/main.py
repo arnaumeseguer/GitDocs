@@ -93,8 +93,10 @@ def _generation_events(request: GenerateRequest, visitor: str) -> Iterator[dict]
         return
 
     languages = github.get_languages(repository["full_name"])
-    files, excerpts = read_repository(repository)
-    prompt = build_prompt(repository, languages, files, excerpts, request.settings)
+    files, excerpts, current_readme = read_repository(repository)
+    prompt = build_prompt(
+        repository, languages, files, excerpts, current_readme, request.settings
+    )
 
     # Each `yield` is a point where a lost connection stops this function. There is none
     # between the AI's answer and saving it, so a README already paid for is never lost.
