@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 import github
 from config import GITHUB_TOKEN
+from context import read_repository
 from github import GitHubError
 from prompt import Settings, build_prompt
 from strategies import STRATEGIES
@@ -59,13 +60,13 @@ def _generation_events(request: GenerateRequest) -> Iterator[dict]:
         yield {"type": "error", "code": exc.code}
         return
 
-    full_name = repository["full_name"]
-    languages = github.get_languages(full_name)
+    languages = github.get_languages(repository["full_name"])
+    files, excerpts = read_repository(repository)
     prompt = build_prompt(
         repository,
         languages,
-        github.get_root_files(full_name),
-        github.get_readme(full_name),
+        files,
+        excerpts,
         request.settings,
     )
 

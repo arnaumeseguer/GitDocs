@@ -31,7 +31,7 @@ class ReadmeStrategy(ABC):
 class GroqStrategy(ReadmeStrategy):
     MODEL = "openai/gpt-oss-120b"
     # The free plan allows 8,000 tokens a minute, counting prompt and answer.
-    MAX_ANSWER_TOKENS = 5000
+    MAX_ANSWER_TOKENS = 3500
 
     def _ask(self, prompt: str) -> str:
         completion = Groq(api_key=self._api_key, timeout=60, max_retries=0).chat.completions.create(

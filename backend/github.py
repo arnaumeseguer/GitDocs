@@ -1,12 +1,13 @@
 """Everything GitDocs reads from the GitHub API."""
 
-import base64
+from urllib.parse import quote
 
 import requests
 
 from config import GITHUB_TOKEN
 
 API_URL = "https://api.github.com"
+RAW_URL = "https://raw.githubusercontent.com"
 HEADERS = {"Accept": "application/vnd.github+json"}
 if GITHUB_TOKEN:
     HEADERS["Authorization"] = f"Bearer {GITHUB_TOKEN}"
@@ -43,6 +44,14 @@ def _get_optional(path: str, default):
         return default
 
 
+def _license_name(license_data: dict | None) -> str | None:
+    if license_data is None:
+        return None
+    if license_data["spdx_id"] == "NOASSERTION":
+        return "custom license, explained in the LICENSE file"
+    return license_data["name"]
+
+
 def get_repository(owner: str, repo: str) -> dict:
     data = _get(f"/repos/{owner}/{repo}")
     if data["private"]:
@@ -58,7 +67,8 @@ def get_repository(owner: str, repo: str) -> dict:
         "watchers": data["subscribers_count"],
         "issues": data["open_issues_count"],
         "topics": data.get("topics", []),
-        "license": (data["license"] or {}).get("name"),
+        "license": _license_name(data["license"]),
+        "default_branch": data["default_branch"],
         "created_at": data["created_at"][:10],
         "updated_at": data["updated_at"][:10],
     }
@@ -68,11 +78,18 @@ def get_languages(full_name: str) -> dict[str, int]:
     return _get_optional(f"/repos/{full_name}/languages", {})
 
 
-def get_root_files(full_name: str) -> list[str]:
-    contents = _get_optional(f"/repos/{full_name}/contents", [])
-    return [item["name"] for item in contents]
+def get_files(repository: dict) -> list[str]:
+    """Paths of every file in the repository."""
+    path = f"/repos/{repository['full_name']}/git/trees/{repository['default_branch']}?recursive=1"
+    tree = _get_optional(path, {}).get("tree", [])
+    return [item["path"] for item in tree if item["type"] == "blob"]
 
 
-def get_readme(full_name: str) -> str:
-    data = _get_optional(f"/repos/{full_name}/readme", {})
-    return base64.b64decode(data.get("content", "")).decode("utf-8", errors="replace")
+def get_file(repository: dict, path: str) -> str:
+    """The text of one file. This address does not use up the API's request limit."""
+    url = f"{RAW_URL}/{repository['full_name']}/{repository['default_branch']}/{quote(path)}"
+    try:
+        response = requests.get(url, timeout=10)
+    except requests.RequestException:
+        return ""
+    return response.content.decode("utf-8", errors="replace") if response.ok else ""
