@@ -1,131 +1,109 @@
 # GitDocs
 
-Auto-generate professional READMEs for GitHub repositories using AI (Gemini, Groq, or Claude).
+[![Stars](https://img.shields.io/github/stars/arnaumeseguer/GitDocs?style=flat-square)](https://github.com/arnaumeseguer/GitDocs/stargazers)
+[![Languages](https://img.shields.io/github/languages/count/arnaumeseguer/GitDocs?style=flat-square)](https://github.com/arnaumeseguer/GitDocs)
+[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-blue?style=flat-square)](LICENSE)
 
----
+GitDocs is a web application that writes the `README.md` of any public GitHub repository. Paste its URL and GitDocs reads the file list, the current README, the dependencies and the main source files, and asks an AI (Groq or Google Gemini) to write the documentation.
 
-## Architecture: Strategy Pattern for LLM Integration
+> 🪞 The first draft of this README was written by GitDocs itself, and then checked and corrected.
 
-GitDocs implements the **Strategy Pattern** to abstract different AI service integrations. This design allows seamless switching between LLMs without modifying client code.
+## ✨ Features
 
-### Design Overview
+- **Repository preview** with its description, language, stars, forks and issues before generating anything.
+- **Your style**: length, tone, emojis, sections, six templates and seven output languages.
+- **Choice of AI**, with an optional fallback to the other one if the first fails.
+- **Rendered preview and Markdown source**, ready to copy or download.
+- **Saved READMEs and history**, stored in your browser.
+- **Daily limit per visitor**, counted without storing IP addresses.
+- **Recovery**: if the connection drops while the AI is writing, the README is not lost.
+- Interface in Catalan, Spanish and English.
+
+## 🛠️ Architecture & LLM Integration
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│              LLMContext (Strategy Context)              │
-│  - Delegates generation requests to active strategy    │
-└────────┬──────────────────────────────────────────────┘
-         │
-         ├─→ ┌──────────────────────┐
-         │   │  LLMStrategy (ABC)   │
-         │   │  Interface defining  │
-         │   │  generate(prompt)    │
-         │   └──────────────────────┘
-         │
-         ├─→ Concrete Implementations:
-         │
-         ├─→ ┌──────────────────────┐
-         │   │ GeminiStrategy       │
-         │   │ - Model: Gemini 2.5  │
-         │   │ - Client: Google API │
-         │   └──────────────────────┘
-         │
-         ├─→ ┌──────────────────────┐
-         │   │ GroqStrategy         │
-         │   │ - Model: GPT-OSS 120B│
-         │   │ - Client: Groq API   │
-         │   └──────────────────────┘
-         │
-         └─→ ┌──────────────────────┐
-             │ ClaudeStrategy       │
-             │ - Model: Claude 3.5  │
-             │ - Client: Anthropic  │
-             └──────────────────────┘
+Browser (React)
+    │  /github/repo/…          repository preview
+    │  /api/generate/stream    progress and result, as server-sent events
+    ▼
+FastAPI backend ──→ GitHub          what the AI will read
+    ├──→ Groq or Gemini             writes the README
+    └──→ PostgreSQL                 daily limit and recovery
 ```
 
-### Key Components
+GitDocs implements the **Strategy Pattern** to handle several AI services in the same way (`backend/strategies.py`):
 
-**1. Base Strategy** (`backend/strategies/base.py`)
-- Abstract class `LLMStrategy` defines the `generate(prompt)` method
-- `_parse_json_response()` robustly extracts JSON from LLM responses (supports fenced blocks, raw JSON, and inline objects)
-- `LLMContext` holds a strategy and delegates calls to it
+- `ReadmeStrategy` is the abstract base class. It defines `generate(prompt)` and cleans up the answer.
+- `GroqStrategy` uses `openai/gpt-oss-120b` through the Groq SDK.
+- `GeminiStrategy` uses `gemini-3.5-flash-lite` through the Google GenAI SDK.
 
-**2. Concrete Strategies** (`backend/strategies/`)
-- **GeminiStrategy**: Calls Google Gemini API via `google.genai` SDK
-- **GroqStrategy**: Calls Groq with the `openai/gpt-oss-120b` model
-- **ClaudeStrategy**: Calls Anthropic Claude via official `anthropic` SDK
+Supporting another AI takes a new class, registered in `STRATEGIES`, and its name in the request model and the interface.
 
-Each strategy:
-- Takes a client instance in `__init__`
-- Implements `generate(prompt)` with API-specific call syntax
-- Handles errors gracefully (missing API keys → 503, parse errors → 500)
+The rest of the backend:
 
-**3. Request Flow**
-```
-Frontend (Dart)
-    ↓
-/api/generate (FastAPI endpoint)
-    ↓
-GenerateRequest (ai_model: "gemini"|"groq"|"claude")
-    ↓
-Select Strategy from registry _strategies
-    ↓
-LLMContext.generate(prompt)
-    ↓
-Strategy.generate() → API call
-    ↓
-JSON parse + return
-    ↓
-Frontend displays title, description, features, tech_stack
-```
+| File | What it does |
+| --- | --- |
+| `main.py` | Endpoints and the steps of each generation |
+| `github.py` | Requests to GitHub |
+| `context.py` | Chooses which files the AI reads, within its size limit |
+| `prompt.py` | Available options and the prompt built from them |
+| `generations.py` | Daily limit and recovery of interrupted READMEs |
 
-### Configuration
+The prompt is built on the server, so the API can only be used to write READMEs. The frontend uses React, TypeScript, Vite and React Router, and renders results with `react-markdown`, removing any unsafe HTML.
 
-Add API keys to `.env`:
+## 🚀 Running Locally
+
+### Prerequisites
+
+- Docker, for the database
+- Python 3.14
+- Node.js 22.22 or later, and pnpm
+- A free API key from [Groq](https://console.groq.com/keys), [Google AI Studio](https://aistudio.google.com/apikey) or both
+
+### 1. Database
+
 ```bash
-GEMINI_API_KEY=your_key_here
-GROQ_API_KEY=your_key_here
-ANTHROPIC_API_KEY=your_key_here
+docker compose up -d
 ```
 
-Missing keys result in a **503 Service Unavailable** response.
+This starts PostgreSQL 17 on port 5433, leaving 5432 free for other projects. The table is created automatically. Without a database GitDocs still works, but it counts in memory and forgets everything on restart.
 
-### Frontend Integration
+### 2. Backend
 
-- **NewReadmeScreen** (`frontend/lib/screens/new_readme_screen.dart`): Allows users to select `aiModel` (gemini, groq, claude)
-- **ApiService** calls `/api/generate` with selected model
-- **ResultScreen** displays parsed response fields: `title`, `description`, `key_features`, `tech_stack`, `complexity`
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env           # then add your API keys
+uvicorn main:app --reload
+```
 
-### Railway Deployment
+| Variable | |
+| --- | --- |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | At least one is needed |
+| `GITHUB_TOKEN` | Optional, raises GitHub's request limit |
+| `DATABASE_URL` | Already set for the local database |
+| `DAILY_LIMIT` | READMEs per visitor and day, 5 by default |
 
-The repository is ready for automatic deploys on Railway after each push:
+The API documentation is at `http://localhost:8000/docs`.
 
-- `Dockerfile` builds the Flutter web frontend and serves it on the Railway port.
-- `frontend/pubspec.yaml` restores the Flutter project so the web build works from source.
-- `frontend/lib/services/api_service.dart` reads the backend URL at compile time and falls back to `https://gitdocs.up.railway.app` in release builds.
+### 3. Frontend
 
-If the backend host changes, update the default API URL and push again; Railway will rebuild automatically.
+In another terminal:
 
-### Why Strategy Pattern?
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
 
-✅ **Loose Coupling**: Adding a new LLM only requires a new Strategy class  
-✅ **Runtime Selection**: Users pick the model at runtime  
-✅ **Single Responsibility**: Each strategy handles one API  
-✅ **Error Isolation**: Strategy-specific errors don't crash the app  
-✅ **Testability**: Mock strategies for unit tests  
+Open `http://localhost:5173`.
 
----
+## 📄 License
 
-## License / Llicència
+Published under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use it for any noncommercial purpose, such as personal projects, study or research. For commercial use, write to arnaumeseguer2005@gmail.com.
 
-This project is published under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+## 🤝 Contributing
 
-- ✅ Allowed: Personal use, academic work, research, NGOs, public institutions.
-- ❌ Not allowed: Commercial use (requires prior agreement with the author).
-
-Aquest projecte es publica sota la [llicència PolyForm Noncommercial 1.0.0](LICENSE).
-
-- ✅ Permès: ús personal, acadèmic, recerca, ONGs i institucions públiques.
-- ❌ No permès: ús comercial (requereix acord previ amb l'autor).
-
-Commercial licenses / llicències comercials: arnaumeseguer2005@gmail.com
+Issues and suggestions are welcome. If you find something wrong in a generated README, include the repository and the options you used.
