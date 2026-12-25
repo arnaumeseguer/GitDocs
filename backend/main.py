@@ -25,6 +25,7 @@ class GenerateRequest(BaseModel):
     owner: str = Field(pattern=OWNER_PATTERN, max_length=100)
     repo: str = Field(pattern=REPO_PATTERN, max_length=100)
     model: Literal["groq", "gemini"] = "groq"
+    fallback: bool = False
     settings: Settings = Settings()
 
 
@@ -68,13 +69,12 @@ def _generation_events(request: GenerateRequest) -> Iterator[dict]:
         request.settings,
     )
 
-    order = [request.model, *(name for name in STRATEGIES if name != request.model)]
-    configured = [name for name in order if STRATEGIES[name].is_configured]
-    for name in configured:
+    models = _models_to_try(request.model, request.fallback)
+    for name in models:
         yield {"type": "trying", "model": name}
         try:
             readme = STRATEGIES[name].generate(prompt)
-        except Exception as exc:  # Whatever fails in one AI, the next one gets its chance.
+        except Exception as exc:  # Any failure counts: a quota, a timeout, an empty answer...
             logger.warning("%s failed: %s", name, exc)
             continue
         yield {
@@ -86,7 +86,16 @@ def _generation_events(request: GenerateRequest) -> Iterator[dict]:
         }
         return
 
-    yield {"type": "error", "code": "ai_unavailable" if configured else "ai_not_configured"}
+    scope = "all_models" if request.fallback else "model"
+    yield {"type": "error", "code": f"{scope}_{'unavailable' if models else 'not_configured'}"}
+
+
+def _models_to_try(chosen: str, fallback: bool) -> list[str]:
+    """The chosen AI and, only if the visitor allows it, the others in order."""
+    models = [chosen]
+    if fallback:
+        models += [name for name in STRATEGIES if name != chosen]
+    return [name for name in models if STRATEGIES[name].is_configured]
 
 
 @app.get("/health")

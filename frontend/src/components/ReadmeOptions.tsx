@@ -1,5 +1,10 @@
 import { useLanguage } from '../i18n/LanguageProvider'
-import { outputLanguages, type ReadmeSettings } from '../lib/settings'
+import {
+  outputLanguages,
+  templates,
+  type ReadmeSettings,
+  type Template,
+} from '../lib/settings'
 import ChoiceGroup from './ChoiceGroup'
 
 interface ReadmeOptionsProps {
@@ -66,11 +71,9 @@ export default function ReadmeOptions({ settings, onChange }: ReadmeOptionsProps
         {t('template')}
         <select
           value={settings.template}
-          onChange={(event) =>
-            update({ template: event.target.value as ReadmeSettings['template'] })
-          }
+          onChange={(event) => update({ template: event.target.value as Template })}
         >
-          {(['standard', 'minimal', 'library', 'cli', 'saas', 'research'] as const).map((id) => (
+          {templates.map((id) => (
             <option key={id} value={id}>
               {t(`template_${id}`)}
             </option>

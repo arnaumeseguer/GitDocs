@@ -62,7 +62,7 @@ def _remove_outer_fence(text: str) -> str:
     return match.group(1).strip() if match else text
 
 
-# In order: if one fails, the next one is tried.
+# The order in which they are tried when the visitor allows using another AI.
 STRATEGIES: dict[str, ReadmeStrategy] = {
     "groq": GroqStrategy(GROQ_API_KEY),
     "gemini": GeminiStrategy(GEMINI_API_KEY),

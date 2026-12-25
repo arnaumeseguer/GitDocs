@@ -1,11 +1,11 @@
-import { ArrowLeft, Download } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Download } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import CopyButton from '../components/CopyButton'
 import Markdown from '../components/Markdown'
 import RepositoryStats from '../components/RepositoryStats'
 import { useLanguage } from '../i18n/LanguageProvider'
-import type { ReadmeResult } from '../lib/api'
+import type { History } from '../lib/history'
 import { modelNames } from '../lib/settings'
 
 function download(readme: string) {
@@ -26,10 +26,14 @@ function languageShares(languages: Record<string, number>) {
     .map(([name, bytes]) => ({ name, percent: Math.round((bytes / total) * 100) }))
 }
 
-export default function ResultPage({ result }: { result: ReadmeResult }) {
+export default function ResultPage({ history }: { history: History }) {
   const { language, t } = useLanguage()
+  const { id } = useParams()
   const [view, setView] = useState<'preview' | 'markdown'>('preview')
-  const { readme, name, createdAt, generation } = result
+  const item = history.items.find(({ createdAt }) => createdAt === Number(id))
+  if (!item) return <Navigate to="/" replace />
+
+  const { readme, name, createdAt, generation, saved } = item
   const date = new Date(createdAt).toLocaleString(language, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -53,6 +57,15 @@ export default function ResultPage({ result }: { result: ReadmeResult }) {
             )}
           </p>
         </div>
+        <button
+          type="button"
+          className="button"
+          aria-pressed={saved}
+          onClick={() => history.toggleSaved(createdAt)}
+        >
+          {saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
+          {saved ? t('saved') : t('save')}
+        </button>
         <CopyButton text={readme} className="button" />
         <button type="button" className="button primary" onClick={() => download(readme)}>
           <Download size={16} aria-hidden />

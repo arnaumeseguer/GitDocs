@@ -29,12 +29,12 @@ EMOJIS = {
     "vibrant": "emojis in every section",
 }
 TEMPLATES = {
-    "standard": "standard project",
-    "minimal": "minimalist: what it is, how to install it and how to use it",
-    "library": "library or SDK",
-    "cli": "command-line tool",
-    "saas": "SaaS or web app",
-    "research": "research project",
+    "standard": "standard project (features, installation, usage, project structure)",
+    "minimal": "minimalist (only what it is, installation and basic usage)",
+    "library": "library or SDK (installation, quick start, code examples of its API)",
+    "cli": "command-line tool (installation, commands, options, terminal examples)",
+    "saas": "SaaS or web app (features, running it locally, configuration, deployment)",
+    "research": "research project (summary, method, reproducing the results, citation)",
 }
 
 
@@ -99,7 +99,7 @@ STYLE:
 
 INSTRUCTIONS:
 - Start with the project name as an H1
-- Write a clear description, then the sections that suit this kind of project
+- Write a clear description, then the sections listed for this kind of project, skipping any without data
 {options}
 - Use fenced code blocks with a language identifier
 - Do not invent features, commands or links the data does not support

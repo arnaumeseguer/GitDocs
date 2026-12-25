@@ -44,8 +44,10 @@ const errorCodes = [
   'repository_not_found',
   'github_rate_limit',
   'github_unavailable',
-  'ai_not_configured',
-  'ai_unavailable',
+  'model_not_configured',
+  'model_unavailable',
+  'all_models_not_configured',
+  'all_models_unavailable',
   'backend_unavailable',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
@@ -69,7 +71,7 @@ export function parseGithubUrl(url: string): RepositoryId | null {
   return /[^.]/.test(repo) ? { owner: match[1], repo } : null
 }
 
-async function request(path: string, init: RequestInit): Promise<Response> {
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response
   try {
     response = await fetch(path, init)
@@ -84,22 +86,21 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   return response
 }
 
-export async function fetchRepository({ owner, repo }: RepositoryId, signal: AbortSignal) {
-  const response = await request(`/github/repo/${owner}/${repo}`, { signal })
+export async function fetchRepository({ owner, repo }: RepositoryId) {
+  const response = await request(`/github/repo/${owner}/${repo}`)
   return (await response.json()) as Repository
 }
 
 export async function generateReadme(
   id: RepositoryId,
-  requestedModel: Model,
-  settings: ReadmeSettings,
+  { model: requestedModel, fallback, ...settings }: ReadmeSettings,
   signal: AbortSignal,
   onTrying: (model: Model) => void,
 ): Promise<ReadmeResult> {
   const response = await request('/api/generate/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...id, model: requestedModel, settings }),
+    body: JSON.stringify({ ...id, model: requestedModel, fallback, settings }),
     signal,
   })
 

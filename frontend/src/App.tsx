@@ -1,8 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router'
 import Layout from './components/Layout'
 import type { ReadmeResult } from './lib/api'
-import { session, useStoredState } from './lib/useStoredState'
+import { useHistory } from './lib/history'
+import { defaultSettings, type ReadmeSettings, type Template } from './lib/settings'
+import { local, useStoredState } from './lib/useStoredState'
 import NewReadmePage from './pages/NewReadmePage'
 import SavedPage from './pages/SavedPage'
 import SettingsPage from './pages/SettingsPage'
@@ -13,32 +15,60 @@ const ResultPage = lazy(() => import('./pages/ResultPage'))
 
 export default function App() {
   const navigate = useNavigate()
-  const [result, setResult] = useStoredState<ReadmeResult | null>('gitdocs_result', null, session)
+  const history = useHistory()
+  const [stored, setStored] = useStoredState<Partial<ReadmeSettings>>('gitdocs_settings', {}, local)
+  // What every README starts with, chosen in Settings.
+  const preferred: ReadmeSettings = { ...defaultSettings, ...stored }
+  // What the next README will use: starts as the above and can be changed for just one.
+  const [current, setCurrent] = useState(preferred)
 
-  function showResult(next: ReadmeResult) {
-    setResult(next)
-    navigate('/result')
+  function changePreferred(settings: ReadmeSettings) {
+    setStored(settings)
+    setCurrent(settings)
+  }
+
+  function showResult(result: ReadmeResult) {
+    history.add(result)
+    navigate(`/result/${result.createdAt}`)
+  }
+
+  function chooseTemplate(template: Template) {
+    setCurrent({ ...current, template })
+    navigate('/')
   }
 
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<NewReadmePage onResult={showResult} />} />
+      <Route element={<Layout history={history.items} />}>
         <Route
-          path="result"
+          index
           element={
-            result ? (
-              <Suspense>
-                <ResultPage result={result} />
-              </Suspense>
-            ) : (
-              <Navigate to="/" replace />
-            )
+            <NewReadmePage
+              settings={current}
+              onSettingsChange={setCurrent}
+              onResult={showResult}
+            />
           }
         />
-        <Route path="saved" element={<SavedPage />} />
-        <Route path="templates" element={<TemplatesPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="result/:id"
+          element={
+            <Suspense>
+              <ResultPage history={history} />
+            </Suspense>
+          }
+        />
+        <Route path="saved" element={<SavedPage history={history} />} />
+        <Route
+          path="templates"
+          element={<TemplatesPage selected={current.template} onChoose={chooseTemplate} />}
+        />
+        <Route
+          path="settings"
+          element={
+            <SettingsPage settings={preferred} onChange={changePreferred} history={history} />
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

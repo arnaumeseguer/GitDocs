@@ -1,16 +1,27 @@
-/** The same options the backend accepts (backend/prompt.py). */
+export type Model = 'groq' | 'gemini'
+export const modelNames: Record<Model, string> = { groq: 'Groq', gemini: 'Gemini' }
+
+export const templates = ['standard', 'minimal', 'library', 'cli', 'saas', 'research'] as const
+export type Template = (typeof templates)[number]
+
+/** Besides `model` and `fallback`, the same options the backend accepts (backend/prompt.py). */
 export interface ReadmeSettings {
+  model: Model
+  /** Whether the other AIs may answer when the chosen one fails. */
+  fallback: boolean
   language: 'en' | 'es' | 'ca' | 'fr' | 'pt' | 'de' | 'ja'
   length: 'concise' | 'balanced' | 'detailed'
   tone: 'professional' | 'playful' | 'academic'
   emoji: 'none' | 'minimal' | 'vibrant'
-  template: 'standard' | 'minimal' | 'library' | 'cli' | 'saas' | 'research'
+  template: Template
   license: boolean
   badges: boolean
   contributing: boolean
 }
 
 export const defaultSettings: ReadmeSettings = {
+  model: 'groq',
+  fallback: false,
   language: 'en',
   length: 'balanced',
   tone: 'professional',
@@ -30,6 +41,3 @@ export const outputLanguages: { code: ReadmeSettings['language']; name: string }
   { code: 'de', name: 'Deutsch' },
   { code: 'ja', name: '日本語' },
 ]
-
-export type Model = 'groq' | 'gemini'
-export const modelNames: Record<Model, string> = { groq: 'Groq', gemini: 'Gemini' }

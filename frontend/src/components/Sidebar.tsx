@@ -1,7 +1,8 @@
 import { Bookmark, FilePen, FileText, Layers, Settings, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router'
-import type { StringKey } from '../i18n/strings'
 import { useLanguage } from '../i18n/LanguageProvider'
+import type { StringKey } from '../i18n/strings'
+import type { HistoryItem } from '../lib/history'
 
 const links: { to: string; label: StringKey; icon: LucideIcon }[] = [
   { to: '/', label: 'page_new', icon: FilePen },
@@ -10,8 +11,9 @@ const links: { to: string; label: StringKey; icon: LucideIcon }[] = [
   { to: '/settings', label: 'page_settings', icon: Settings },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ history }: { history: HistoryItem[] }) {
   const { t } = useLanguage()
+  const savedCount = history.filter((item) => item.saved).length
 
   return (
     <aside className="sidebar">
@@ -29,9 +31,20 @@ export default function Sidebar() {
           <NavLink key={to} to={to} end className="nav-link">
             <Icon size={18} aria-hidden />
             <span>{t(label)}</span>
+            {to === '/saved' && savedCount > 0 && <span className="count">{savedCount}</span>}
           </NavLink>
         ))}
       </nav>
+      {history.length > 0 && (
+        <section className="recent">
+          <h2>{t('recent')}</h2>
+          {history.slice(0, 5).map(({ createdAt, name }) => (
+            <NavLink key={createdAt} to={`/result/${createdAt}`} className="recent-link">
+              {name}
+            </NavLink>
+          ))}
+        </section>
+      )}
     </aside>
   )
 }

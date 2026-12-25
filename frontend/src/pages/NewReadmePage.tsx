@@ -1,20 +1,22 @@
 import { FolderOpen, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import PageHeader from '../components/PageHeader'
+import FallbackSwitch from '../components/FallbackSwitch'
+import ModelSelect from '../components/ModelSelect'
 import ReadmeOptions from '../components/ReadmeOptions'
 import RepositoryPreview from '../components/RepositoryPreview'
 import { useLanguage } from '../i18n/LanguageProvider'
 import {
   ApiError,
-  fetchRepository,
   generateReadme,
   parseGithubUrl,
   type ErrorCode,
   type ReadmeResult,
   type Repository,
 } from '../lib/api'
-import { defaultSettings, modelNames, type Model } from '../lib/settings'
-import { local, session, useStoredState } from '../lib/useStoredState'
+import { knownRepository, lookUpRepository } from '../lib/repositoryLookup'
+import { modelNames, type ReadmeSettings } from '../lib/settings'
+import { session, useStoredState } from '../lib/useStoredState'
 
 const examples = ['facebook/react', 'vercel/next.js', 'tailwindlabs/tailwindcss']
 
@@ -27,11 +29,19 @@ function errorCode(error: unknown): ErrorCode {
   return error instanceof ApiError ? error.code : 'backend_unavailable'
 }
 
-export default function NewReadmePage({ onResult }: { onResult: (result: ReadmeResult) => void }) {
+interface NewReadmePageProps {
+  settings: ReadmeSettings
+  onSettingsChange: (settings: ReadmeSettings) => void
+  onResult: (result: ReadmeResult) => void
+}
+
+export default function NewReadmePage({
+  settings,
+  onSettingsChange,
+  onResult,
+}: NewReadmePageProps) {
   const { t } = useLanguage()
   const [url, setUrl] = useStoredState('gitdocs_url', '', session)
-  const [settings, setSettings] = useStoredState('gitdocs_settings', defaultSettings, local)
-  const [model, setModel] = useStoredState<Model>('gitdocs_model', 'groq', local)
   const [preview, setPreview] = useState<Preview>({ state: 'empty' })
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<ErrorCode | null>(null)
@@ -48,19 +58,24 @@ export default function NewReadmePage({ onResult }: { onResult: (result: ReadmeR
       setPreview({ state: 'empty' })
       return
     }
+    const known = knownRepository({ owner, repo })
+    if (known) {
+      setPreview({ state: 'ready', repository: known })
+      return
+    }
     setPreview({ state: 'loading' })
-    const controller = new AbortController()
+    let current = true
     const timer = setTimeout(async () => {
       try {
-        const repository = await fetchRepository({ owner, repo }, controller.signal)
-        if (!controller.signal.aborted) setPreview({ state: 'ready', repository })
+        const repository = await lookUpRepository({ owner, repo })
+        if (current) setPreview({ state: 'ready', repository })
       } catch (reason) {
-        if (!controller.signal.aborted) setPreview({ state: 'error', code: errorCode(reason) })
+        if (current) setPreview({ state: 'error', code: errorCode(reason) })
       }
     }, 400)
     return () => {
+      current = false
       clearTimeout(timer)
-      controller.abort()
     }
   }, [owner, repo])
 
@@ -75,7 +90,7 @@ export default function NewReadmePage({ onResult }: { onResult: (result: ReadmeR
     setError(null)
     setProgress(t('reading_repository'))
     try {
-      const result = await generateReadme(id, model, settings, controller.signal, (trying) =>
+      const result = await generateReadme(id, settings, controller.signal, (trying) =>
         setProgress(t('generating_with').replace('{model}', modelNames[trying])),
       )
       if (!controller.signal.aborted) onResult(result)
@@ -139,19 +154,18 @@ export default function NewReadmePage({ onResult }: { onResult: (result: ReadmeR
           </div>
 
           <div className="actions">
+            <FallbackSwitch
+              checked={settings.fallback}
+              disabled={generating}
+              onChange={(fallback) => onSettingsChange({ ...settings, fallback })}
+            />
             <label className="model">
               {t('model')}
-              <select
-                value={model}
+              <ModelSelect
+                value={settings.model}
                 disabled={generating}
-                onChange={(event) => setModel(event.target.value as Model)}
-              >
-                {Object.entries(modelNames).map(([value, name]) => (
-                  <option key={value} value={value}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                onChange={(model) => onSettingsChange({ ...settings, model })}
+              />
             </label>
             <button
               type="submit"
@@ -178,7 +192,7 @@ export default function NewReadmePage({ onResult }: { onResult: (result: ReadmeR
           )}
         </div>
 
-        <ReadmeOptions settings={settings} onChange={setSettings} />
+        <ReadmeOptions settings={settings} onChange={onSettingsChange} />
       </form>
 
       <div className="card open-file">
