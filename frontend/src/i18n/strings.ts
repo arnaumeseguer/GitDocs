@@ -33,7 +33,7 @@ const en = {
   readme_defaults: 'README options',
   readme_defaults_info: 'Every README starts with these. You can change them for just one on the New README page.',
   your_data: 'Your data',
-  your_data_info: 'Your READMEs and options are stored only in this browser.',
+  your_data_info: 'Your READMEs and options are stored in this browser. The server only keeps a temporary copy, in case the connection drops.',
   reset_options: 'Reset options',
   clear_history: 'Clear history',
   confirm_clear: 'Delete the history? The READMEs you saved will be kept.',
@@ -97,6 +97,10 @@ const en = {
   model_unavailable: 'The AI you chose could not write the README. Try again in a minute, choose another one or let others step in if it fails.',
   all_models_not_configured: 'No AI is set up yet: add a key to backend/.env and restart the backend.',
   all_models_unavailable: 'No AI could write the README. Try again in a minute.',
+  usage: 'READMEs left today: {remaining} of {limit}',
+  daily_limit: 'You have used all your READMEs for today. You will have more tomorrow.',
+  recovering: 'Recovering your README…',
+  connection_lost: "The connection was lost before the README was ready. Try again: it doesn't count as used.",
   backend_unavailable: 'The GitDocs server is not responding.',
 }
 
@@ -138,7 +142,7 @@ const ca: Strings = {
   readme_defaults: 'Opcions dels README',
   readme_defaults_info: 'Tots els README comencen amb aquestes. A la pàgina Nou README les pots canviar només per a un.',
   your_data: 'Les teues dades',
-  your_data_info: 'Els teus README i les opcions només es guarden en aquest navegador.',
+  your_data_info: 'Els teus README i les opcions es guarden en aquest navegador. El servidor només en conserva una còpia temporal, per si es talla la connexió.',
   reset_options: 'Restablir les opcions',
   clear_history: "Buidar l'historial",
   confirm_clear: "Vols buidar l'historial? Els README desats es conservaran.",
@@ -202,6 +206,10 @@ const ca: Strings = {
   model_unavailable: "La IA que has triat no ha pogut escriure el README. Torna-ho a provar d'aquí a un minut, tria'n una altra o activa l'opció d'usar una altra IA si falla.",
   all_models_not_configured: 'Encara no hi ha cap IA configurada: posa una clau a backend/.env i reinicia el backend.',
   all_models_unavailable: "Cap IA ha pogut escriure el README. Torna-ho a provar d'aquí a un minut.",
+  usage: 'README disponibles avui: {remaining} de {limit}',
+  daily_limit: "Has gastat tots els README d'avui. Demà en tindràs més.",
+  recovering: 'Recuperant el README…',
+  connection_lost: "S'ha tallat la connexió abans de tindre el README. Torna-ho a provar: no compta com a gastat.",
   backend_unavailable: 'El servidor de GitDocs no respon.',
 }
 
@@ -240,7 +248,7 @@ const es: Strings = {
   readme_defaults: 'Opciones de los README',
   readme_defaults_info: 'Todos los README empiezan con estas. En la página Nuevo README puedes cambiarlas solo para uno.',
   your_data: 'Tus datos',
-  your_data_info: 'Tus README y opciones solo se guardan en este navegador.',
+  your_data_info: 'Tus README y opciones se guardan en este navegador. El servidor solo conserva una copia temporal, por si se corta la conexión.',
   reset_options: 'Restablecer opciones',
   clear_history: 'Vaciar historial',
   confirm_clear: '¿Vaciar el historial? Los README guardados se conservarán.',
@@ -304,6 +312,10 @@ const es: Strings = {
   model_unavailable: 'La IA que has elegido no ha podido escribir el README. Vuelve a probar en un minuto, elige otra o activa la opción de usar otra IA si falla.',
   all_models_not_configured: 'Todavía no hay ninguna IA configurada: pon una clave en backend/.env y reinicia el backend.',
   all_models_unavailable: 'Ninguna IA ha podido escribir el README. Vuelve a probar en un minuto.',
+  usage: 'README disponibles hoy: {remaining} de {limit}',
+  daily_limit: 'Has gastado todos los README de hoy. Mañana tendrás más.',
+  recovering: 'Recuperando el README…',
+  connection_lost: 'Se ha cortado la conexión antes de tener el README. Vuelve a probar: no cuenta como gastado.',
   backend_unavailable: 'El servidor de GitDocs no responde.',
 }
 

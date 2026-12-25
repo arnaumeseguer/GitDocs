@@ -20,7 +20,12 @@ export function useHistory() {
   return {
     items,
     add: (result: ReadmeResult) =>
-      setItems((current) => trim([{ ...result, saved: false }, ...current])),
+      setItems((current) => 
+        // The same README can arrive twice if it was recovered in two tabs.
+        current.some((item) => item.createdAt === result.createdAt)
+          ? current
+          : trim([{ ...result, saved: false }, ...current]),
+      ),
     toggleSaved: (createdAt: number) =>
       setItems((current) =>
         trim(

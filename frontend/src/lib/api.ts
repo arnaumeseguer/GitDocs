@@ -29,16 +29,24 @@ export interface ReadmeResult {
   }
 }
 
+/** READMEs a visitor can generate a day, and how many are left today. */
+export interface Usage {
+  limit: number
+  remaining: number
+}
+
+/** What the backend sends when a README is ready. */
+export interface GeneratedReadme {
+  readme: string
+  model: Model
+  repository: Repository
+  languages: Record<string, number>
+}
+
 type GenerationEvent =
   | { type: 'trying'; model: Model }
   | { type: 'error'; code: string }
-  | {
-      type: 'done'
-      readme: string
-      model: Model
-      repository: Repository
-      languages: Record<string, number>
-    }
+  | ({ type: 'done' } & GeneratedReadme)
 
 const errorCodes = [
   'repository_not_found',
@@ -48,6 +56,8 @@ const errorCodes = [
   'model_unavailable',
   'all_models_not_configured',
   'all_models_unavailable',
+  'daily_limit',
+  'connection_lost',
   'backend_unavailable',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
@@ -59,6 +69,10 @@ export class ApiError extends Error {
     super(code)
     this.code = errorCodes.find((known) => known === code) ?? 'backend_unavailable'
   }
+}
+
+export function errorCode(error: unknown): ErrorCode {
+  return error instanceof ApiError ? error.code : 'backend_unavailable'
 }
 
 /** Accepts https://github.com/owner/repo, with or without extra path. */
@@ -75,8 +89,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   let response: Response
   try {
     response = await fetch(path, init)
-  } catch (error) {
-    if (init.signal?.aborted) throw error
+  } catch {
     throw new ApiError('backend_unavailable')
   }
   if (!response.ok) {
@@ -91,33 +104,52 @@ export async function fetchRepository({ owner, repo }: RepositoryId) {
   return (await response.json()) as Repository
 }
 
+export async function fetchUsage() {
+  const response = await request('/api/usage')
+  return (await response.json()) as Usage
+}
+
+/** A bit more than the 60 seconds each AI has to answer. */
+const MAX_SILENCE_MS = 70_000
+
+/** Asks for a README, reporting which AI is writing it. */
 export async function generateReadme(
-  id: RepositoryId,
-  { model: requestedModel, fallback, ...settings }: ReadmeSettings,
-  signal: AbortSignal,
+  id: string,
+  { owner, repo }: RepositoryId,
+  { model, fallback, ...settings }: ReadmeSettings,
   onTrying: (model: Model) => void,
-): Promise<ReadmeResult> {
+): Promise<GeneratedReadme> {
+  // Some lost connections give no error: too much silence means it is lost.
+  const controller = new AbortController()
+  let timer = setTimeout(() => controller.abort(), MAX_SILENCE_MS)
+
   const response = await request('/api/generate/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...id, model: requestedModel, fallback, settings }),
-    signal,
+    body: JSON.stringify({ id, owner, repo, model, fallback, settings }),
+    signal: controller.signal,
   })
 
-  for await (const event of readEvents(response)) {
-    if (event.type === 'trying') onTrying(event.model)
-    if (event.type === 'error') throw new ApiError(event.code)
-    if (event.type === 'done') {
-      const { readme, model, repository, languages } = event
-      return {
-        readme,
-        name: repository.full_name,
-        createdAt: Date.now(),
-        generation: { model, requestedModel, repository, languages },
-      }
+  try {
+    for await (const event of readEvents(response)) {
+      clearTimeout(timer)
+      if (event.type === 'error') throw new ApiError(event.code)
+      if (event.type === 'done') return event
+      onTrying(event.model)
+      timer = setTimeout(() => controller.abort(), MAX_SILENCE_MS)
     }
+  } finally {
+    clearTimeout(timer)
   }
   throw new ApiError('backend_unavailable')
+}
+
+type Recovery = { status: 'in_progress' | 'missing' } | ({ status: 'done' } & GeneratedReadme)
+
+/** Asks for a README whose connection was lost. */
+export async function recoverReadme(id: string) {
+  const response = await request(`/api/generations/${id}`)
+  return (await response.json()) as Recovery
 }
 
 /** Reads server-sent events: "data: {json}" blocks separated by a blank line. */

@@ -1,5 +1,5 @@
 import { FolderOpen, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import PageHeader from '../components/PageHeader'
 import FallbackSwitch from '../components/FallbackSwitch'
 import ModelSelect from '../components/ModelSelect'
@@ -7,15 +7,16 @@ import ReadmeOptions from '../components/ReadmeOptions'
 import RepositoryPreview from '../components/RepositoryPreview'
 import { useLanguage } from '../i18n/LanguageProvider'
 import {
-  ApiError,
-  generateReadme,
+  errorCode,
   parseGithubUrl,
   type ErrorCode,
   type ReadmeResult,
   type Repository,
+  type Usage,
 } from '../lib/api'
 import { knownRepository, lookUpRepository } from '../lib/repositoryLookup'
 import { modelNames, type ReadmeSettings } from '../lib/settings'
+import type { Generation, Progress } from '../lib/useGeneration'
 import { session, useStoredState } from '../lib/useStoredState'
 
 const examples = ['facebook/react', 'vercel/next.js', 'tailwindlabs/tailwindcss']
@@ -25,27 +26,25 @@ type Preview =
   | { state: 'ready'; repository: Repository }
   | { state: 'error'; code: ErrorCode }
 
-function errorCode(error: unknown): ErrorCode {
-  return error instanceof ApiError ? error.code : 'backend_unavailable'
-}
-
 interface NewReadmePageProps {
   settings: ReadmeSettings
   onSettingsChange: (settings: ReadmeSettings) => void
-  onResult: (result: ReadmeResult) => void
+  usage: Usage | null
+  generation: Generation
+  onOpenFile: (result: ReadmeResult) => void
 }
 
 export default function NewReadmePage({
   settings,
   onSettingsChange,
-  onResult,
+  usage,
+  generation,
+  onOpenFile,
 }: NewReadmePageProps) {
   const { t } = useLanguage()
   const [url, setUrl] = useStoredState('gitdocs_url', '', session)
   const [preview, setPreview] = useState<Preview>({ state: 'empty' })
-  const [progress, setProgress] = useState<string | null>(null)
-  const [error, setError] = useState<ErrorCode | null>(null)
-  const generation = useRef<AbortController>(null)
+  const { progress, error } = generation
 
   const id = parseGithubUrl(url)
   const owner = id?.owner
@@ -53,7 +52,6 @@ export default function NewReadmePage({
 
   // Show the repository shortly after a valid URL is typed or pasted.
   useEffect(() => {
-    setError(null)
     if (!owner || !repo) {
       setPreview({ state: 'empty' })
       return
@@ -79,34 +77,29 @@ export default function NewReadmePage({
     }
   }, [owner, repo])
 
-  // Leaving the page cancels a generation in progress.
-  useEffect(() => () => generation.current?.abort(), [])
+  function changeUrl(next: string) {
+    setUrl(next)
+    generation.clearError()
+  }
 
-  async function generate(event: FormEvent) {
+  function generate(event: FormEvent) {
     event.preventDefault()
-    if (!id) return
-    const controller = new AbortController()
-    generation.current = controller
-    setError(null)
-    setProgress(t('reading_repository'))
-    try {
-      const result = await generateReadme(id, settings, controller.signal, (trying) =>
-        setProgress(t('generating_with').replace('{model}', modelNames[trying])),
-      )
-      if (!controller.signal.aborted) onResult(result)
-    } catch (reason) {
-      if (!controller.signal.aborted) setError(errorCode(reason))
-    } finally {
-      setProgress(null)
-    }
+    if (id) generation.start(id, settings)
   }
 
   async function openFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (file) onResult({ readme: await file.text(), name: file.name, createdAt: Date.now() })
+    if (file) onOpenFile({ readme: await file.text(), name: file.name, createdAt: Date.now() })
+  }
+
+  function progressText(current: Progress) {
+    if (current.step === 'reading') return t('reading_repository')
+    if (current.step === 'recovering') return t('recovering')
+    return t('generating_with').replace('{model}', modelNames[current.model])
   }
 
   const generating = progress !== null
+  const noneLeft = usage?.remaining === 0
   const invalidUrl = url.trim() !== '' && !id
 
   return (
@@ -126,7 +119,7 @@ export default function NewReadmePage({
               value={url}
               disabled={generating}
               aria-invalid={invalidUrl}
-              onChange={(event) => setUrl(event.target.value)}
+              onChange={(event) => changeUrl(event.target.value)}
             />
           </label>
 
@@ -138,7 +131,7 @@ export default function NewReadmePage({
                   key={example}
                   type="button"
                   className="link"
-                  onClick={() => setUrl(`https://github.com/${example}`)}
+                  onClick={() => changeUrl(`https://github.com/${example}`)}
                 >
                   {example}
                 </button>
@@ -170,22 +163,32 @@ export default function NewReadmePage({
             <button
               type="submit"
               className="button primary"
-              disabled={generating || preview.state !== 'ready'}
+              disabled={generating || noneLeft || preview.state !== 'ready'}
             >
               <Sparkles size={16} aria-hidden />
               {generating ? t('generating') : t('generate')}
             </button>
           </div>
 
+          {usage && (
+            <p className="usage">
+              {noneLeft
+                ? t('daily_limit')
+                : t('usage')
+                    .replace('{remaining}', String(usage.remaining))
+                    .replace('{limit}', String(usage.limit))}
+            </p>
+          )}
+
           <div role="status">
-            {generating && (
+            {progress && (
               <div className="progress">
-                <p>{progress}</p>
+                <p>{progressText(progress)}</p>
                 <span className="progress-bar" />
               </div>
             )}
           </div>
-          {error && (
+          {error && error !== 'daily_limit' && (
             <p className="notice" role="alert">
               {t(error)}
             </p>

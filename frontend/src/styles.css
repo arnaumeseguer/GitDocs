@@ -138,6 +138,21 @@ select {
   border-radius: 999px;
 }
 
+.working {
+  width: 9px;
+  height: 9px;
+  margin-left: auto;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+
 .recent {
   display: grid;
   margin-top: 20px;
@@ -401,6 +416,12 @@ select {
   padding: 11px 12px;
 }
 
+.usage {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
 .switch {
   position: relative;
   display: inline-flex;
@@ -495,6 +516,10 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .progress-bar::before {
     width: 100%;
+    animation: none;
+  }
+
+  .working {
     animation: none;
   }
 }
@@ -918,6 +943,10 @@ select {
     gap: 4px;
     padding: 8px 2px;
     font-size: 11px;
+  }
+
+  .working {
+    margin: 0;
   }
 
   .topbar {

@@ -3,10 +3,15 @@ import type { HistoryItem } from '../lib/history'
 import LanguageSelect from './LanguageSelect'
 import Sidebar from './Sidebar'
 
-export default function Layout({ history }: { history: HistoryItem[] }) {
+interface LayoutProps {
+  history: HistoryItem[]
+  generating: boolean
+}
+
+export default function Layout({ history, generating }: LayoutProps) {
   return (
     <div className="shell">
-      <Sidebar history={history} />
+      <Sidebar history={history} generating={generating} />
       <div className="content">
         <header className="topbar">
           <LanguageSelect className="language-select" />

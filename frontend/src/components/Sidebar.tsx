@@ -11,7 +11,12 @@ const links: { to: string; label: StringKey; icon: LucideIcon }[] = [
   { to: '/settings', label: 'page_settings', icon: Settings },
 ]
 
-export default function Sidebar({ history }: { history: HistoryItem[] }) {
+interface SidebarProps {
+  history: HistoryItem[]
+  generating: boolean
+}
+
+export default function Sidebar({ history, generating }: SidebarProps) {
   const { t } = useLanguage()
   const savedCount = history.filter((item) => item.saved).length
 
@@ -31,6 +36,9 @@ export default function Sidebar({ history }: { history: HistoryItem[] }) {
           <NavLink key={to} to={to} end className="nav-link">
             <Icon size={18} aria-hidden />
             <span>{t(label)}</span>
+            {to === '/' && generating && (
+              <span className="working" role="img" aria-label={t('generating')} />
+            )}
             {to === '/saved' && savedCount > 0 && <span className="count">{savedCount}</span>}
           </NavLink>
         ))}
