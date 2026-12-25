@@ -23,10 +23,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-gemini_key = os.environ.get("GEMINI_API_KEY", "")
-groq_key = os.environ.get("GROQ_API_KEY", "")
-anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "")
-github_token = os.environ.get("GITHUB_TOKEN", "")
+
+def _read_key(name: str) -> str:
+    """Return the key, or an empty string while it is still the placeholder."""
+    value = os.environ.get(name, "").strip()
+    return "" if value == "CHANGE_ME" else value
+
+
+gemini_key = _read_key("GEMINI_API_KEY")
+groq_key = _read_key("GROQ_API_KEY")
+anthropic_key = _read_key("ANTHROPIC_API_KEY")
+github_token = _read_key("GITHUB_TOKEN")
 
 gemini_client = google_genai.Client(api_key=gemini_key) if gemini_key else None
 groq_client = Groq(api_key=groq_key) if groq_key else None

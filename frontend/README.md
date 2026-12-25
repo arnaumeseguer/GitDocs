@@ -1,17 +1,15 @@
-# gitdocs
+# GitDocs — frontend
 
-A new Flutter project.
+React + TypeScript + Vite.
 
-## Getting Started
+```bash
+pnpm install
+pnpm dev      # http://localhost:5173
+pnpm build    # type-check and build to dist/
+```
 
-This project is a starting point for a Flutter application.
+In development, `/api` and `/github` are forwarded to the backend at `http://localhost:8000`.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `src/pages`: one file per screen
+- `src/components`: shared pieces (sidebar, layout, headers)
+- `src/i18n`: interface texts in Catalan, Spanish and English
